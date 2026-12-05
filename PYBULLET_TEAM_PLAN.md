@@ -1,41 +1,41 @@
-# PyBullet team plan
+# EcoPlant | Three-hour simulation and hardware plan
 
-[Choose your role on the signup issue](https://github.com/adityamourya6/ecoplant-lekiwi/issues/1). Read the claims and comment with one open role.
+[Claim one role on GitHub](https://github.com/adityamourya6/ecoplant-lekiwi/issues/1). Persons 1 and 2 own PyBullet. Persons 3 and 4 deploy on the physical LeKiwi SO-101.
 
-**Three-hour demo:** Park the LeKiwi while the SO-101 grips the scooper by its pink cube, slides it under one packet, and tips the packet into a pot. Use metres and Z-up. Keep both stations within reach. Each person owns a branch. If you use a fork, open your pull request against this repository's main branch.
+**Demo:** Park the base, grasp the scooper by its pink cube, slide the scoop under one packet, carry it over the pot, tip, and return home. Use inverse kinematics (IK) to find joint targets for the scoop path and forward kinematics (FK) to check the resulting tool pose. Control the gripper separately. ACT training is outside this three-hour plan.
 
-## Person 1 — Robot arm and gripper
+**Agree in the first 10 minutes:** Persons 1 and 3 define the arm-base frame, axes, joint names and signs, and units (metres and radians in shared code). Define the tool frame at the scoop lip and measure its offset from the gripper when grasped. Use the gripper frame for approach and grasp. For scooping and pouring, target the lip position and the tilt needed for each phase. Leave unnecessary orientation components free. Persons 2 and 4 agree on station locations relative to the parked base and a shared sequence: home, pre-grasp, grasp, lift, scoop, carry, tip, return. Each pair validates its own waypoints.
 
-Branch `robot-arm` · Files `robot.py`, `assets/robot/`
+## Person 1 | Simulation: robot model and FK/IK
 
-- **Hour 1:** Load the LeKiwi URDF with the base fixed. Add shoulder, elbow, wrist, and gripper sliders. Give Person 3 the gripper link name and Person 4 a function that accepts joint targets.
-- **Hour 2:** Work with Person 2 in the combined scene. Grip the pink cube, lift the scoop, slide it under the packet, and tip it over the pot. Record the joint values at each successful pose.
-- **Hour 3:** Give Person 4 the poses in replay order. Watch the replay and adjust motions that drop the scoop or knock the pot.
-- **Done when** Person 4 can replay the movements from the starting pose without touching the sliders.
+Branch `sim-kinematics`. Own the PyBullet robot loader and kinematics.
+- **Hour 1:** Load the fixed-base URDF, identify the arm joints and gripper link, and check joint limits. With Person 3, confirm what positive motion means at each joint. Show the gripper frame at home.
+- **Hour 2:** Give Person 2 a function that takes a tool target and returns arm joint targets or an unreachable result. Seed IK from the current pose and check limits and FK position/tilt error before accepting a solution.
+- **Hour 3:** Inspect missed targets with Person 2. Record the failed phase and achieved pose so the hardware pair knows which targets need local checks.
+- **Done when** the simulation reaches the approach, scoop and tip targets from home and flags an out-of-reach test target.
 
-## Person 2 — Platform, scooper, packet, and pot
+## Person 2 | Simulation: scene and planting sequence
 
-Branch `scene-objects` · Files `scene.py`, `assets/scene/`
+Branch `sim-task`. Own the PyBullet scene, sequence runner and simulation score.
+- **Hour 1:** Build the platform, packet, pink-handled scoop and hollow pot. Use Person 4’s measurements as they arrive. Verify that the packet settles on the platform and fits in the scoop.
+- **Hour 2:** Connect Person 1’s IK to the named phases, with explicit gripper open/close commands. Watch the approach, scoop and carry in the viewer. Share base-relative target poses and tool-frame names with Person 4.
+- **Hour 3:** Reset and attempt three cycles. Record packet-in-pot outcomes, elapsed times and any failed phase. Save one simulation clip. Add camera views only if the cycle is already repeatable.
+- **Done when** one command runs the simulated sequence and reports observed simulation outcomes.
 
-- **Hour 1:** Build a raised platform, one loose packet, a hollow pot, and a movable scooper with a 3 cm pink cube handle. Give the scoop a bottom, side walls, and an open front. Drop the packet into it to test the collision shapes.
-- **Hour 2:** Place the handle within reach and leave room for the scoop to approach. Test with Person 1. Adjust the lip or starting position if the scoop pushes the packet away.
-- **Hour 3:** Lock the layout. Give Person 4 the packet ID, the pot’s inside bounds, and a function that resets all loose objects to their starting poses.
-- **Done when** the packet rests on the platform, fits in both the scoop and the pot, and returns to its starting position after each reset.
+## Person 3 | Hardware: deployment and arm control
 
-## Person 3 — Front camera, wrist camera, and tags
+Branch `hw-control`. Own connection, calibration, joint mapping, and all motor commands during tests.
+- **Hour 1:** Connect to the SO-101 with the team’s working controller, verify calibration, and read the resting joint positions. Check joint direction and units one joint at a time. Confirm how to stop motion before testing the sequence.
+- **Hour 2:** Implement the hardware adapter for reading joints, moving to a validated target, and opening the gripper. Check FK against measured tool positions. Test short IK moves in clear space, with joint limits and small motion increments, before approaching the props.
+- **Hour 3:** Run Person 4’s locally measured targets one phase at a time, then chain the verified phases. Stop on unexpected motion or an unreachable target and record the phase.
+- **Done when** the real arm can move from home to a measured pre-grasp pose and return repeatably, and you can report which later phases ran on hardware.
 
-Branch `camera-vision` · Files `vision.py`, `assets/tags/`
+## Person 4 | Hardware: workstation, waypoints and live demo
 
-- **Hour 1:** Generate ArUco tags 0 and 1. Render tag 0 in a standalone test scene and verify that the detector reads its ID from the image.
-- **Hour 2:** Mount the front camera on the base and the wrist camera on the gripper link from Person 1. Place tag 0 at the platform and tag 1 at the pot. Check that the wrist view shows the jaws approaching the cube.
-- **Hour 3:** Save a front image with a detected tag outlined and a wrist image during pickup. Give Person 4 the command to reproduce them.
-- **Done when** another teammate can run the command, see both views, and read a detected tag ID. Keep the arm sequence runnable independently of vision.
+Branch `hw-demo`. Own physical layout, measured targets, trial log and demo recording.
+- **Hour 1:** Park the base, mark repeatable starting locations, and measure platform height, handle pose, scoop offset and pot opening relative to the arm base. Send dimensions to Person 2 and tool offsets to Persons 1 and 3.
+- **Hour 2:** With Person 3 operating the arm, validate clearance above each prop and adjust local pre-grasp, scoop, carry and pour targets. Check that the handle seats consistently and the lip gets under the packet.
+- **Hour 3:** Reset the props between runs. Aim for three physical trials; log actual attempts, successes, time, and failed phase. Count success when the released packet settles inside the pot. Record the demo and label physical and simulated results separately.
+- **Done when** another teammate can recreate the layout from the measurements and the team can show what the physical robot achieved.
 
-## Person 4 — Integration, scoring, and presentation
-
-Branch `demo-runner` · Files `demo.py`, `metrics.py`, `README.md`
-
-- **Hour 1:** Create the shared entry point `python demo.py`. Own the simulation clock and reset button. Score a success when the released packet rests inside the pot. Test once inside and once outside.
-- **Hour 2:** Merge the robot and scene work at minute 60. Run the combined scene while Persons 1 and 2 tune it. Replay Person 1’s poses and test a complete pickup-to-dump cycle.
-- **Hour 3:** Run three attempts from reset. Log the outcome and elapsed time for every attempt. Record one demo video, add Person 3’s images, and put the launch command and measured results in the README.
-- **Done when** another teammate can launch the demo with one command and report how many of the three simulated placements succeeded.
+**Checkpoints:** At minute 60, compare coordinate frames, tool offsets and layout. At minute 120, each pair demonstrates its furthest working phase and identifies the first failure. Use the final hour to repeat working cycles and capture results. If hardware is behind, demonstrate the verified physical phases alongside the full simulated attempt.
